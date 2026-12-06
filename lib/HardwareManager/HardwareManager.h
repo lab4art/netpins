@@ -52,6 +52,7 @@ private:
     std::vector<TouchSensor*> touchSensors;
     std::map<uint8_t /* pin */, DigitalReadSensor*> digitalReadSensors;
     std::map<uint8_t /* pin */, AnalogReadSensor*> analogReadSensors;
+    std::vector<DistanceSensor*> distanceSensors;
     
     // FreeRTOS task management for LED commits
     xSemaphoreHandle semaphore;

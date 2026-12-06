@@ -32,6 +32,8 @@ public:
         DmxCfg dmxCfg;
         std::string sensorName;
         std::string mqttTopic;  // Empty = don't publish to MQTT
+        std::string lastPublishedMqttPayload;
+        bool hasLastPublishedMqttPayload = false;
     };
 
 private:
@@ -185,8 +187,7 @@ public:
         // Process through pipeline
         SensorData processed = entry.pipeline->process(data);
 
-        // Log::traceln("Sensor '%s': raw=%.3f processed=%.3f, dmx-ch=%d@%d, value=%d",
-        //            sensorName.c_str(), rawValue, processed.value, entry.dmxCfg.channel, entry.dmxCfg.universe, dmxValue);
+        // Log::traceln("Sensor '%s': raw=%.3f processed=%.3f", sensorName.c_str(), rawValue, processed.value);
         // Set DMX value if configured
         if (entry.dmxCfg.channel > 0) {
             // Map to DMX range (0-1 -> 0-255)
@@ -198,10 +199,35 @@ public:
         }
         
         // Publish to MQTT if configured
-        if (!entry.mqttTopic.empty() && mqttClient && mqttClient->connected()) {
+        if (!entry.mqttTopic.empty()) {
             std::string topic = mqttTopicPrefix + entry.mqttTopic;
             std::string payload = std::to_string(processed.value);
-            mqttClient->publish(topic.c_str(), payload.c_str());
+
+            if (mqttClient == nullptr) {
+                Log::errorln("Skipping MQTT publish for sensor '%s': mqttClient is null (topic='%s', payload='%s')",
+                             sensorName.c_str(), topic.c_str(), payload.c_str());
+            } else if (!mqttClient->connected()) {
+                Log::errorln("Skipping MQTT publish for sensor '%s': mqttClient disconnected (state=%d, topic='%s', payload='%s')",
+                             sensorName.c_str(), mqttClient->state(), topic.c_str(), payload.c_str());
+            } else {
+                if (entry.hasLastPublishedMqttPayload && entry.lastPublishedMqttPayload == payload) {
+                    return true;
+                }
+
+                // Log::traceln("Publishing sensor '%s' to MQTT topic '%s' with payload '%s'",
+                //             sensorName.c_str(), topic.c_str(), payload.c_str());
+                bool published = mqttClient->publish(topic.c_str(), payload.c_str(), true);
+                if (published) {
+                    entry.lastPublishedMqttPayload = payload;
+                    entry.hasLastPublishedMqttPayload = true;
+                } else {
+                    Log::errorln("MQTT publish failed for sensor '%s' (state=%d, topicLen=%d, payloadLen=%d)",
+                                 sensorName.c_str(),
+                                 mqttClient->state(),
+                                 static_cast<int>(topic.length()),
+                                 static_cast<int>(payload.length()));
+                }
+            }
         }
 
         return true;

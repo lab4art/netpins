@@ -248,6 +248,44 @@ class DeadZoneProcessor : public SensorProcessor {
 };
 
 /**
+ * Change-threshold processor - only passes changes of at least the configured size.
+ */
+class ChangeThresholdProcessor : public SensorProcessor {
+    private:
+        float minimumChange;
+        float acceptedValue;
+        bool initialized;
+
+    public:
+        ChangeThresholdProcessor(float minimumChangeValue)
+            : SensorProcessor("ChangeThreshold"),
+              minimumChange(minimumChangeValue),
+              acceptedValue(0.0f),
+              initialized(false) {}
+
+        SensorData process(const SensorData& data) override {
+            if (!enabled) return data;
+
+            SensorData result = data;
+            if (!initialized || abs(data.value - acceptedValue) >= minimumChange) {
+                acceptedValue = data.value;
+                initialized = true;
+                result.value = acceptedValue;
+                result.hasChanged = true;
+            } else {
+                result.value = acceptedValue;
+                result.hasChanged = false;
+            }
+            return result;
+        }
+
+        void reset() override {
+            initialized = false;
+            acceptedValue = 0.0f;
+        }
+};
+
+/**
  * Toggle processor - flips latched output on each input edge
  * Useful for momentary push buttons where each press toggles ON/OFF state.
  */

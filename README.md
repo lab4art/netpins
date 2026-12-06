@@ -207,6 +207,42 @@ Double relay DMX mapping (`double_relays`):
 
 For safety, relay outputs are always forced to STOP before switching direction, so both relays are never ON at the same time.
 
+### Publish a digital read to MQTT:
+```yaml
+wifi_ssid: your-ssid
+wifi_pass: your-secret-password
+hostname: tower
+
+mqtt:
+  server: 192.168.1.100
+  port: 1883
+  user: mqtt-user
+  password: mqtt-password
+
+digital_reads:
+  - pin: 5
+    name: door_sensor
+    read_ms: 20
+
+sensor_pipelines:
+  - sensor: door_sensor
+    pipeline:
+      - type: threshold
+        threshold: 0.5
+        high: 255
+        low: 0
+    mqtt: door # topic that is preffixed with np/${host-name}/s/
+```
+
+The `mqtt` block is optional. The broker host uses `server`, and authentication uses `user` and `password`.
+
+With the hostname `tower`, this publishes:
+- Topic: `np/tower/s/door/state`
+- Payload: `255.000000` when the pin reads `HIGH`
+- Payload: `0.000000` when the pin reads `LOW`
+
+Digital read pins use `INPUT_PULLUP`. A switch should connect the pin to ground to publish `0`, and leave it open to publish `255`.
+
 ### Control PWM with a potentiometer:
 ```yaml
 pwms:
@@ -232,6 +268,30 @@ sensor_pipelines:
         clamp: true
     dmx: 1@0
 ```
+
+### Distance sensor (VL53L1X):
+```yaml
+distance_sensors:
+  - sda_pin: 21
+    scl_pin: 22
+    name: distance
+    read_ms: 100
+
+sensor_pipelines:
+  - sensor: distance
+    pipeline:
+      - type: change_threshold
+        minimum_change: 10
+      - type: map
+        input_min: 0
+        input_max: 4000
+        output_min: 0
+        output_max: 255
+        clamp: true
+    dmx: 1@0
+```
+
+`sda_pin` and `scl_pin` configure the VL53L1X I2C bus. `read_ms` controls polling. Use pipeline processors for smoothing or change thresholds.
 
 ### Motion sensor (PIR, Radar) with hold and delay:
 ```yaml

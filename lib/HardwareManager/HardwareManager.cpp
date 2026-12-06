@@ -55,6 +55,9 @@ HardwareManager::~HardwareManager() {
     for (auto& pair : analogReadSensors) {
         delete pair.second;
     }
+    for (auto sensor : distanceSensors) {
+        delete sensor;
+    }
     
     // Clean up DMX output
     if (dmxOutput != nullptr) {
@@ -371,6 +374,18 @@ for (auto& touch : settings->touchSensors) {
         Log::infoln("Analog read sensor created. Pin: %d, readMs: %d", areadCfg.pin, areadCfg.readMs);
         analogReadSensors[areadCfg.pin] = analogReadSensor;
     }
+
+    Log::infoln("Creating distance sensors ...");
+    for (auto& distanceCfg : settings->distanceSensors) {
+        auto distanceSensor = new DistanceSensor(distanceCfg.sdaPin, distanceCfg.sclPin,
+            distanceCfg.readMs);
+        distanceSensor->addOnChangeListener([pipelineManager, distanceCfg](int value) {
+            pipelineManager->processSensorValue(distanceCfg.sensorName, static_cast<float>(value));
+        });
+        Log::infoln("Distance sensor created. SDA: %d, SCL: %d, readMs: %d",
+            distanceCfg.sdaPin, distanceCfg.sclPin, distanceCfg.readMs);
+        distanceSensors.push_back(distanceSensor);
+    }
 }
 
 void HardwareManager::readAllSensors() {
@@ -389,6 +404,10 @@ void HardwareManager::readAllSensors() {
 
     for (auto& pair : analogReadSensors) {
         auto& sensor = pair.second;
+        sensor->read();
+    }
+
+    for (auto& sensor : distanceSensors) {
         sensor->read();
     }
 }

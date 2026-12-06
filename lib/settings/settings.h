@@ -444,6 +444,40 @@ struct AnalogReadSensorCfg {
     };
 };
 
+struct DistanceSensorCfg {
+    std::uint8_t sdaPin;
+    std::uint8_t sclPin;
+    std::string sensorName;
+    int readMs;
+
+    bool operator==(const DistanceSensorCfg& other) const {
+        return sdaPin == other.sdaPin &&
+            sclPin == other.sclPin &&
+            sensorName == other.sensorName &&
+            readMs == other.readMs;
+    };
+
+    bool operator!=(const DistanceSensorCfg& other) const {
+        return !(*this == other);
+    };
+
+    static DistanceSensorCfg deserialize(JsonObject& json) {
+        DistanceSensorCfg s;
+        s.sdaPin = json["sda_pin"].is<std::uint8_t>() ? json["sda_pin"].as<std::uint8_t>() : 21;
+        s.sclPin = json["scl_pin"].is<std::uint8_t>() ? json["scl_pin"].as<std::uint8_t>() : 22;
+        s.sensorName = json["name"].as<std::string>();
+        s.readMs = json["read_ms"].is<int>() ? json["read_ms"].as<int>() : 100;
+        return s;
+    };
+
+    static void serialize(JsonObject& json, const DistanceSensorCfg& s) {
+        json["sda_pin"] = s.sdaPin;
+        json["scl_pin"] = s.sclPin;
+        json["name"] = s.sensorName;
+        json["read_ms"] = s.readMs;
+    };
+};
+
 struct HumTempSensorCfg {
     std::uint8_t pin;
     int readMs;
@@ -1139,6 +1173,7 @@ struct Settings {
     std::vector<TouchSensorCfg> touchSensors;
     std::vector<DigitalReadSensorCfg> digitalReadSensors;
     std::vector<AnalogReadSensorCfg> analogReadSensors;
+    std::vector<DistanceSensorCfg> distanceSensors;
     
     std::vector<SensorPipelineCfg> sensorPipelines; // Pipeline-based sensor processing
     std::vector<DmxProcessorCfg> dmxProcessors;     // DMX effect processors
@@ -1188,6 +1223,7 @@ struct Settings {
             touchSensors == other.touchSensors &&
             digitalReadSensors == other.digitalReadSensors &&
             analogReadSensors == other.analogReadSensors &&
+            distanceSensors == other.distanceSensors &&
 
             sensorPipelines == other.sensorPipelines &&
             dmxProcessors == other.dmxProcessors &&
@@ -1306,6 +1342,12 @@ struct Settings {
         for (JsonVariant v : analogReadSensorsArray) {
             JsonObject jsonAnalogRead = v.as<JsonObject>();
             s.analogReadSensors.push_back(AnalogReadSensorCfg::deserialize(jsonAnalogRead));
+        }
+
+        JsonArray distanceSensorsArray = json["distance_sensors"].as<JsonArray>();
+        for (JsonVariant v : distanceSensorsArray) {
+            JsonObject jsonDistanceSensor = v.as<JsonObject>();
+            s.distanceSensors.push_back(DistanceSensorCfg::deserialize(jsonDistanceSensor));
         }
 
         JsonArray humTempsArray = json["hum_temps"].as<JsonArray>();
@@ -1450,6 +1492,14 @@ struct Settings {
             for (auto analogReadSensor : this->analogReadSensors) {
                 JsonObject jsonAnalogRead = analogReadSensors.add<JsonObject>();
                 AnalogReadSensorCfg::serialize(jsonAnalogRead, analogReadSensor);
+            }
+        }
+
+        if (distanceSensors.size() > 0) {
+            JsonArray distanceSensors = json["distance_sensors"].to<JsonArray>();
+            for (auto distanceSensor : this->distanceSensors) {
+                JsonObject jsonDistanceSensor = distanceSensors.add<JsonObject>();
+                DistanceSensorCfg::serialize(jsonDistanceSensor, distanceSensor);
             }
         }
 

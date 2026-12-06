@@ -208,6 +208,11 @@ class SensorProcessorFactory {
                 float radius = config.getFloat("radius", 5.0f);
                 return std::make_shared<DeadZoneProcessor>(center, radius);
             }
+
+            if (type == "change_threshold") {
+                float minimumChange = config.getFloat("minimum_change", 10.0f);
+                return std::make_shared<ChangeThresholdProcessor>(minimumChange);
+            }
             
             // Smoothing processors
             if (type == "moving_average" || type == "avg" || type == "average") {

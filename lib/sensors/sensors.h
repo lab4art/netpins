@@ -239,34 +239,66 @@ class HumTempSensor : public SensorBase<HumTemp> {
 class DistanceSensor : public SensorBase<int> {
     private:
         VL53L1X sensor;
-        int threshold = 100; // TODO configurable
+        uint8_t sdaPin;
+        uint8_t sclPin;
+        unsigned long pullMillis;
+        bool initialized = false;
+        uint8_t invalidReadStreak = 0;
 
-    public:
-        DistanceSensor(uint8_t pin, unsigned long pullMillis, int threshold):
-                SensorBase(pin, pullMillis),
-                threshold(threshold) {
-            pinMode(pin, INPUT);
-            Wire.begin();
+        bool initSensor() {
+            Wire.begin(sdaPin, sclPin);
             Wire.setClock(400000); // use 400 kHz I2C
-            sensor.init();
-            // sensor.setTimeout(500);
+            if (!sensor.init()) {
+                Log::error("Failed to detect and initialize sensor!");
+                initialized = false;
+                return false;
+            }
 
             sensor.setDistanceMode(VL53L1X::Long);
             sensor.setMeasurementTimingBudget(33000);
             sensor.startContinuous(pullMillis);
-            if (!sensor.init()) {
-                Log::error("Failed to detect and initialize sensor!");
-            }
+            initialized = true;
+            invalidReadStreak = 0;
+            Log::infoln("VL53L1X initialized.");
+            return true;
+        }
+
+    public:
+        DistanceSensor(uint8_t sdaPin, uint8_t sclPin, unsigned long pullMillis):
+                SensorBase(sdaPin, pullMillis),
+                sdaPin(sdaPin),
+                sclPin(sclPin),
+                pullMillis(pullMillis) {
+            initSensor();
         }
 
         bool doRead() {
-            // sensor.read(false);
-            // sensor.read(true);
-            int currentValue = sensor.ranging_data.range_mm;
-            if (abs(getValue() - currentValue) > threshold) {
-                return setValue(currentValue);
+            if (!initialized) {
+                initSensor();
             }
-            return false;
+
+            uint16_t distance = sensor.read(false);
+            auto status = sensor.ranging_data.range_status;
+
+            if (status != VL53L1X::RangeValid &&
+                status != VL53L1X::RangeValidMinRangeClipped &&
+                status != VL53L1X::RangeValidNoWrapCheckFail) {
+                Log::warningln("VL53L1X measurement status: %d", static_cast<int>(status));
+
+                if (++invalidReadStreak >= 10) {
+                    Log::warningln("VL53L1X reinitializing after repeated invalid reads");
+                    initialized = false;
+                    initSensor();
+                }
+                return false;
+            }
+
+            if (distance == 0) {
+                return false;
+            }
+
+            invalidReadStreak = 0;
+            return setValue(static_cast<int>(distance));
         }
 };
 
