@@ -1155,7 +1155,6 @@ struct DmxInputCfg {
 };
 
 struct Settings {
-    u_int8_t dmxChOffset;
     std::string wifiSsid;
     std::string wifiPass;
     std::string hostname;
@@ -1195,7 +1194,6 @@ struct Settings {
 
     bool operator==(const Settings& other) const {
         return
-            dmxChOffset == other.dmxChOffset &&
             wifiSsid == other.wifiSsid &&
             wifiPass == other.wifiPass &&
             hostname == other.hostname &&
@@ -1238,7 +1236,6 @@ struct Settings {
     }
 
     static void deserialize(Settings& s, JsonDocument& json) {
-        s.dmxChOffset = json["dmx_offset"].as<u_int8_t>();
         s.wifiSsid = json["wifi_ssid"].as<std::string>();
         s.wifiPass = json["wifi_pass"].as<std::string>();
         s.hostname = json["hostname"].as<std::string>();
@@ -1399,7 +1396,6 @@ struct Settings {
     };
 
     void serialize(JsonDocument& json) {
-        json["dmx_offset"] = dmxChOffset;
         json["wifi_ssid"] = wifiSsid;
         json["wifi_pass"] = wifiPass;
         json["hostname"] = hostname;
@@ -1581,7 +1577,6 @@ struct Settings {
     };
 
     void setDefaults() {
-        this->dmxChOffset = 0;
         this->wifiSsid = "";  // default set by main
         this->wifiPass = "";  // default set by main
         this->hostname = "";

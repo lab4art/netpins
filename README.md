@@ -127,7 +127,6 @@ dmx_input:
 ## Sample Configuration
 
 ```yaml
-dmx_offset: 0
 wifi_ssid: your-ssid
 wifi_pass: your-secret-password
 hostname: tower
@@ -605,7 +604,6 @@ dmx_processors:
 
 Motion_state processor with dmx sequences:
 ```yaml
-dmx_offset: 0
 wifi_ssid: 
 wifi_pass: 
 hostname: 

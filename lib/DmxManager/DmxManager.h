@@ -71,7 +71,6 @@ class UniverseStorage {
  */
 class DmxManager : public ScheduledTask {
     private:
-        int dmxOffset; // dmx offset where this listener starts listening, 1 based (1-512)
         std::vector<DmxMapping*> dmxMappings;
         Preferences preferences;
         uint8_t lastStoreFlag = 0;
@@ -85,7 +84,6 @@ class DmxManager : public ScheduledTask {
     public:
         DmxManager(Settings* settings, std::function<void()> onCommandReceived)
             : ScheduledTask(20, "DmxProcess"),
-              dmxOffset(settings->dmxChOffset),
               onCommandReceived(onCommandReceived) {
         }
 
